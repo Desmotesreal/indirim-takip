@@ -1,6 +1,6 @@
 # İndirim Takip
 
-Saatte bir mağazalardan (şimdilik Gratis ve Watsons) fiyat toplar; indirimleri, fiyat düşüşlerini
+Saatte bir mağazalardan (şimdilik Gratis ve Rossmann) fiyat toplar; indirimleri, fiyat düşüşlerini
 ("1.200 TL → 899 TL"), kayıtlı en düşük fiyatı ve aynı ürünün hangi mağazada daha ucuz olduğunu
 (barkod eşleştirmesiyle) telefondan açılan bir web uygulamasında gösterir.
 Kurulduktan sonra kendi kendine, ücretsiz çalışır.
@@ -9,7 +9,8 @@ Kurulduktan sonra kendi kendine, ücretsiz çalışır.
 
 - `collector/` – toplayıcı (Python, ek kurulum istemez)
   - `collect.py` – ana program: çekim, fiyat geçmişi, indirim listesi
-  - `stores/gratis.py`, `stores/watsons.py` – mağaza adaptörleri (her mağaza için bir dosya)
+  - `stores/gratis.py`, `stores/rossmann.py` – mağaza adaptörleri (her mağaza için bir dosya)
+  - `stores/watsons.py` – hazır ama kapalı: Watsons GitHub sunucularına HTTP 403 dönüyor
   - `common.py` – barkod eşleştirme ve kategori listesi yardımcıları
 - `config.json` – hangi mağaza, hangi kategoriler, kaç sayfa
 - `data/state/` – fiyat geçmişi (toplayıcı yazar)
@@ -40,6 +41,8 @@ Kurulduktan sonra kendi kendine, ücretsiz çalışır.
 - Watsons sayfalamayı yasakladığı için her kategorinin yalnızca ilk sayfası okunur;
   kategoriler saatten saate dönüşümlü taranır.
 - Mağazalar arası eşleştirme barkodla yapılır; mağazaya özel iç barkodlar eşleştirilmez.
+- Fiyat geçmişi ve karşılaştırma, kart fiyatı varsa kart fiyatı üzerinden tutulur
+  (Gratis Kart / Rossmann Card); kartsız fiyat ayrıca gösterilir.
 - "Kayıtlı en düşük", takibin başladığı günden itibaren görülen en düşük fiyattır;
   etiket en az 3 günlük takipten sonra çıkar.
 
