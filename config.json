@@ -33,19 +33,5 @@
       },
       "note": "GitHub sunucularına HTTP 403 dönüyor (29 Kas 2026)"
     }
-  ],
-  "probe": [
-    "https://www.rossmann.com.tr",
-    "https://www.sephora.com.tr",
-    "https://www.eveshop.com.tr",
-    "https://www.flormar.com.tr",
-    "https://www.lcw.com",
-    "https://www.defacto.com.tr",
-    "https://www.koton.com",
-    "https://www.mavi.com",
-    "https://www.flo.com.tr",
-    "https://www.superstep.com.tr",
-    "https://www.boyner.com.tr",
-    "https://www.watsons.com.tr"
   ]
 }
