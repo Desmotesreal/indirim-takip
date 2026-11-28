@@ -108,7 +108,7 @@ const nf2 = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFr
 const tl = n => (Number.isInteger(n) ? nf : nf2).format(n) + " TL";
 const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
 const fold = s => (s || "").toLocaleLowerCase("tr-TR");
-const PAGE = 60;
+const PAGE = 30;
 let deals = [], meta = {}, stores = {}, shown = PAGE;
 const st = { cat: "", store: "", drop: false, low: false, cmp: false, q: "", sort: "new" };
 

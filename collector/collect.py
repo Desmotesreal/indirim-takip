@@ -90,7 +90,7 @@ class Robots:
 class Fetcher:
     def __init__(self, ua, delay=1.5, max_requests=250):
         self.ua, self.delay, self.max_requests = ua, delay, max_requests
-        self.count, self._last, self._robots, self.used = 0, {}, {}, 0
+        self.count, self._last, self._robots, self.used, self.notes = 0, {}, {}, 0, []
 
     def start_store(self, budget):
         """Mağaza başına istek bütçesini sıfırlar."""
@@ -133,6 +133,7 @@ class Fetcher:
                 self._robots[base] = Robots("", self.ua)
             else:  # okunamadıysa temkinli davran: hiçbir şeye izin yok
                 print(f"  ! robots.txt okunamadı ({status}): {base} - mağaza atlanıyor")
+                self.notes.append(f"robots.txt okunamadı (HTTP {status}): {base}")
                 self._robots[base] = Robots("User-agent: *\nDisallow: /", self.ua)
         return self._robots[base]
 
@@ -269,7 +270,8 @@ def run(config, fetcher, now, data_dir, out_dir, dry=False):
     old_meta = load_json(os.path.join(out_dir, "meta.json"), {})
     meta = {"updated": now, "started": old_meta.get("started") or now,
             "stores": meta_stores, "deals": len(deals), "matched": matched,
-            "tracked": sum(len(s) for s in states.values()), "requests": fetcher.count}
+            "tracked": sum(len(s) for s in states.values()), "requests": fetcher.count,
+            "notes": fetcher.notes}
     print(f"Toplam: {meta['tracked']} ürün takipte, {len(deals)} fırsat, {matched} ürün birden çok mağazada, {fetcher.count} istek")
     if not dry:
         if not any(m["seen"] for m in meta_stores) and old_meta:
