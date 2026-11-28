@@ -168,9 +168,12 @@ def update_state(state, products, now):
     """Ürünleri duruma işler. (yeni, değişen) sayılarını döner."""
     new = changed = 0
     for p in products:
-        pid, price = str(p["id"]), round(float(p["price"]), 2)
-        if price <= 0:
+        pid, pub = str(p["id"]), round(float(p["price"]), 2)
+        kp = round(float(p.get("card_price") or 0), 2)
+        if pub <= 0:
             continue
+        # geçmiş, gerçekte ödenen en iyi fiyat üzerinden tutulur (kart fiyatı varsa o)
+        price = kp if 0 < kp < pub else pub
         s = state.get(pid)
         if s is None:
             s = state[pid] = {"fs": now, "h": [[now, price]], "lo": price, "lot": now, "hi": price}
@@ -185,8 +188,8 @@ def update_state(state, products, now):
                 s["hi"] = price
         s.update({
             "t": p["title"], "b": p.get("brand") or "", "u": p["url"], "i": p.get("img") or "",
-            "c": p["cat"], "sc": p.get("sub") or "", "n": round(float(p.get("normal") or price), 2),
-            "kp": round(float(p.get("card_price") or 0), 2), "kl": p.get("label") or "", "ls": now,
+            "c": p["cat"], "sc": p.get("sub") or "", "n": round(float(p.get("normal") or pub), 2), "pub": pub,
+            "kp": kp if 0 < kp < pub else 0, "kl": p.get("label") or "", "ls": now,
             "e": p.get("ean") or "",
         })
     return new, changed
@@ -201,7 +204,7 @@ def build_deals(states, now):
                 offers = by_ean.setdefault(s["e"], {})
                 cur = offers.get(store_id)
                 if cur is None or s["h"][-1][1] < cur[0]:   # aynı mağazada çift kayıt: ucuz olan
-                    offers[store_id] = (s["h"][-1][1], s["u"], s.get("kp") or 0)
+                    offers[store_id] = (s["h"][-1][1], s["u"], s.get("pub") or s["h"][-1][1])
     deals, matched = [], 0
     for store_id, state in states.items():
         for pid, s in state.items():
@@ -209,8 +212,9 @@ def build_deals(states, now):
                 continue
             h = s["h"]
             price = h[-1][1]
-            normal = max(s.get("n") or price, price)
-            disc = round((normal - price) * 100 / normal) if normal > 0 else 0
+            pub = s.get("pub") or price
+            normal = max(s.get("n") or pub, pub)
+            disc = round((normal - pub) * 100 / normal) if normal > 0 else 0
             prev = h[-2][1] if len(h) > 1 else None
             changed_at = h[-1][0] if len(h) > 1 else None
             dropped = prev is not None and price < prev and now - changed_at <= DROP_WINDOW
@@ -220,13 +224,13 @@ def build_deals(states, now):
             if others and best:
                 matched += 1
             cheaper_here = best and others[0][1] >= price * (1 + MIN_DISCOUNT / 100)
-            kp = s.get("kp") or 0
-            kdisc = round((normal - kp) * 100 / normal) if 0 < kp < price else 0
+            kp = price if price < pub else 0
+            kdisc = round((normal - kp) * 100 / normal) if kp else 0
             if disc < MIN_DISCOUNT and kdisc < MIN_DISCOUNT and not dropped and not cheaper_here:
                 continue
             low = len(h) > 1 and price <= s["lo"] and now - s["fs"] >= LOW_MIN_AGE
             d = {"id": f"{store_id}:{pid}", "s": store_id, "t": s["t"], "b": s["b"], "u": s["u"],
-                 "i": s["i"], "c": s["c"], "sc": s["sc"], "p": price, "n": normal, "d": disc,
+                 "i": s["i"], "c": s["c"], "sc": s["sc"], "p": pub, "n": normal, "d": disc,
                  "lo": s["lo"], "fs": s["fs"]}
             if kdisc:
                 d["kp"], d["kl"], d["kd"] = kp, s.get("kl", ""), kdisc

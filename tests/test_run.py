@@ -182,9 +182,10 @@ def main():
           and r1.get("u") == f"{RBASE}/ruj-i̇ndirimli-p-sr1".replace("i̇", "i̇") and "/e/e/SR1.jpeg" in r1.get("i", ""),
           "Rossmann: fiyat 229, kart 134 (%41), link ve görsel")
     g3 = deals.get("gratis:3", {})
-    check(g3.get("best") == 1 and g3.get("o") == [["rossmann", 229.0, r1.get("u"), 134.0]],
-          "Gratis 210 < Rossmann 229: 'en ucuz' Gratis; Rossmann'ın kart fiyatı da taşınıyor")
-    check(r1.get("best") == 0, "Rossmann kartında 'daha ucuzu var' uyarısı çıkacak")
+    check(r1.get("best") == 1 and r1.get("o") and r1["o"][0][:2] == ["gratis", 210.0],
+          "karşılaştırma kart fiyatıyla: Rossmann kartla 134 < Gratis 210 -> 'en ucuz' Rossmann")
+    check(g3.get("best") == 0 and g3.get("o") == [["rossmann", 134.0, r1.get("u"), 229.0]],
+          "Gratis kartında 'daha ucuzu var: Rossmann 134' çıkacak; kartsız 229 da taşınıyor")
     check(not any("deterjan" in u or "-p-sr1" in u for u in f.asked), "Rossmann: liste dışı kategori ve ürün sayfası çekilmedi")
     check(set(deals) == {"gratis:1", "gratis:3", "gratis:4", "watsons:BP_1", "watsons:BP_2", "rossmann:SR1"},
           f"fırsatlar doğru: {sorted(deals)}")

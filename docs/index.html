@@ -49,6 +49,7 @@ main{padding:12px 10px calc(30px + env(safe-area-inset-bottom));max-width:1100px
 .now{font-size:17px;font-weight:700}
 .old{font-size:12.5px;color:var(--mute);text-decoration:line-through}
 .tag{font-size:11px;color:#ffc371}
+.nocard{font-size:12px;color:var(--mute)}
 .drop{font-size:11.5px;color:var(--good);margin-top:1px}
 .cmp{font-size:11.5px;color:#8fc1ff;margin-top:1px}
 .cmp.warn{color:#ffc371}
@@ -110,6 +111,7 @@ const tl = n => (Number.isInteger(n) ? nf : nf2).format(n) + " TL";
 const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
 const fold = s => (s || "").toLocaleLowerCase("tr-TR");
 const PAGE = 30;
+const ef = d => d.kp || d.p;   // gerçekte ödenen en iyi fiyat (kart fiyatı varsa o)
 let deals = [], meta = {}, stores = {}, shown = PAGE;
 const st = { cat: "", store: "", drop: false, low: false, cmp: false, nocard: false, q: "", sort: "new" };
 
@@ -131,9 +133,9 @@ function filtered() {
     (!q || fold(d.t + " " + d.b + " " + d.sc).includes(q)));
   const by = {
     new: (a, b) => (b.pt || 0) - (a.pt || 0) || b.d - a.d || (b.kd || 0) - (a.kd || 0),
-    pct: (a, b) => b.d - a.d || (b.kd || 0) - (a.kd || 0) || a.p - b.p,
-    asc: (a, b) => a.p - b.p,
-    desc: (a, b) => b.p - a.p,
+    pct: (a, b) => b.d - a.d || (b.kd || 0) - (a.kd || 0) || ef(a) - ef(b),
+    asc: (a, b) => ef(a) - ef(b),
+    desc: (a, b) => ef(b) - ef(a),
   }[st.sort];
   return list.sort(by);
 }
@@ -159,11 +161,9 @@ function card(d) {
   const b = el("div", "body");
   b.append(el("div", "brand", d.b || " "), el("div", "title", d.t));
   const pr = el("div", "price");
-  pr.append(el("span", "now", tl(d.p)));
-  if (d.n > d.p) pr.append(el("span", "old", tl(d.n)));
-  b.append(pr);
-  if (d.kp) b.append(el("div", "tag", (d.kl || "Kart fiyatı") + ": " + tl(d.kp)));
-  if (d.pp) b.append(el("div", "drop", "↓ " + tl(d.pp) + " → " + tl(d.p) + " · " + ago(d.pt)));
+  if (d.kp) { pr.append(el("span", "now", tl(d.kp)), el("span", "tag", "kartla")); b.append(pr, el("div", "nocard", "Kartsız " + tl(d.p)), el("div", "tag", d.kl || "Kart fiyatı")); }
+  else { pr.append(el("span", "now", tl(d.p))); if (d.n > d.p) pr.append(el("span", "old", tl(d.n))); b.append(pr); }
+  if (d.pp) b.append(el("div", "drop", "↓ " + tl(d.pp) + " → " + tl(ef(d)) + " · " + ago(d.pt)));
   if (d.o) { const o = d.o[0], nm = stores[o[0]] || o[0]; b.append(d.best ? el("div", "cmp", "✓ En ucuz (" + nm + ": " + tl(o[1]) + ")") : el("div", "cmp warn", "Daha ucuzu var: " + nm + " " + tl(o[1]))); }
   b.append(el("div", "store", (stores[d.s] || d.s) + (d.sc ? " · " + d.sc : "")));
   c.append(ph, b);
@@ -205,8 +205,8 @@ function openSheet(d) {
   head.append(pimg, info);
   const rows = el("div", "rows");
   const row = (k, v, good) => { const r = el("div", "row"); const b = el("b", good ? "g" : "", v); r.append(el("span", "", k), b); rows.append(r); };
-  row("Şu anki fiyat", tl(d.p), true);
-  if (d.kp) row(d.kl || "Kart fiyatı", tl(d.kp) + "  (%" + d.kd + ")");
+  if (d.kp) { row(d.kl || "Kart fiyatı", tl(d.kp) + "  (%" + d.kd + ")", true); row("Kartsız fiyat", tl(d.p)); }
+  else row("Şu anki fiyat", tl(d.p), true);
   if (d.n > d.p) row("Mağazanın liste fiyatı", tl(d.n) + "  (%" + d.d + ")");
   if (d.pp) row("Önceki fiyat", tl(d.pp) + " · " + ago(d.pt));
   row("Kayıtlı en düşük fiyat", tl(d.lo) + (d.low ? "  ✓ şu an" : ""), !!d.low);
@@ -216,19 +216,19 @@ function openSheet(d) {
   if (d.o) {
     p.append(el("div", "sub", "Mağaza karşılaştırması"));
     const cmp = el("div", "rows"); cmp.style.marginTop = "6px";
-    const all = [[d.s, d.p, d.u, d.kp || 0]].concat(d.o).sort((a, b) => a[1] - b[1]);
+    const all = [[d.s, ef(d), d.u, d.p]].concat(d.o).sort((a, b) => a[1] - b[1]);
     all.forEach((o, i) => {
       const r = el("div", "row"), u = safeUrl(o[2]), name = stores[o[0]] || o[0];
       if (u) { const a = el("a", "", name + " ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; const sp = el("span"); sp.append(a); r.append(sp); }
       else r.append(el("span", "", name));
-      r.append(el("b", i === 0 ? "g" : "", tl(o[1]) + (o[3] ? " · kartla " + tl(o[3]) : "") + (i === 0 ? "  ✓" : "")));
+      r.append(el("b", i === 0 ? "g" : "", (o[3] > o[1] ? "kartla " : "") + tl(o[1]) + (i === 0 ? "  ✓" : "")));
       cmp.append(r);
     });
     p.append(cmp);
   }
   if (d.h && d.h.length > 1) p.append(chart(d.h));
   else p.append(el("div", "note", "Bu ürünün fiyatı takibe başladığımızdan beri değişmedi. Değiştikçe burada grafik oluşur."));
-  p.append(el("div", "note", "“Kayıtlı en düşük”, bu uygulamanın takibe başladığı tarihten itibaren gördüğü en düşük fiyattır."));
+  p.append(el("div", "note", "“Kayıtlı en düşük”, bu uygulamanın takibe başladığı tarihten itibaren gördüğü en düşük fiyattır. Karşılaştırma ve grafik, kart fiyatı varsa kart fiyatı üzerinden yapılır."));
   const btns = el("div", "btns");
   const close = el("button", "btn", "Kapat"); close.type = "button"; close.onclick = closeSheet;
   btns.append(close);
