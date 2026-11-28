@@ -1,0 +1,36 @@
+{
+  "user_agent": "IndirimTakipBot/0.1 (kisisel fiyat takibi; saatte bir; robots.txt'e uyar)",
+  "delay": 1.5,
+  "stores": [
+    {
+      "id": "gratis",
+      "name": "Gratis",
+      "adapter": "gratis",
+      "enabled": true,
+      "sitemap": "https://www.gratis.com/sitemap/Category-tr-TRY.xml",
+      "max_pages": 3,
+      "max_requests": 130,
+      "categories": {
+        "/makyaj": "Makyaj",
+        "/cilt-bakim": "Cilt Bakımı",
+        "/sac-bakim": "Saç Bakımı",
+        "/parfum-deodorant": "Parfüm"
+      }
+    },
+    {
+      "id": "watsons",
+      "name": "Watsons",
+      "adapter": "watsons",
+      "enabled": true,
+      "sitemap": "https://www.watsons.com.tr/api/v2/wtctr/sitemaps/Category-tr_TR-TRY",
+      "max_requests": 150,
+      "categories": {
+        "/makyaj": "Makyaj",
+        "/cilt-bakim": "Cilt Bakımı",
+        "/sac-bakim": "Saç Bakımı",
+        "/parfum": "Parfüm",
+        "/kisisel-bakim/parfum-ve-deodorant": "Parfüm"
+      }
+    }
+  ]
+}
