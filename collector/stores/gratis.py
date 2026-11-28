@@ -3,7 +3,8 @@
 Kategori sayfalarının HTML'i içinde (Next.js veri akışı) ürün listesi gömülü gelir:
   "products":[{"id":"...","prices":{"normalPrice":16100,"discountedPrice":16100,
                "promotionPrice":6400,...},"attributes":{"brand":..,"displayName":..}}]
-Fiyatlar kuruş cinsindendir. promotionPrice, Gratis Kart sahiplerine özel fiyattır.
+Fiyatlar kuruş cinsindendir. discountedPrice herkesin ödediği fiyattır; promotionPrice
+yalnızca belirli Gratis Kart sahiplerine (ör. Gold & Platinum) özeldir ve ayrı tutulur.
 """
 import json
 import re
@@ -113,8 +114,8 @@ def parse(html, page_url, cat):
             normal = (pr.get("normalPrice") or 0) / 100
             public = (pr.get("discountedPrice") or 0) / 100 or normal
             promo = (pr.get("promotionPrice") or 0) / 100
-            card = 0 < promo < public
-            price = promo if card else public
+            card = promo if 0 < promo < public else 0
+            price = public
             if price <= 0 or not at.get("displayName"):
                 continue
             cats = at.get("categories") or []
@@ -124,8 +125,9 @@ def parse(html, page_url, cat):
                 "url": o.get("shareLink") or urls.get(pid) or page_url,
                 "img": _first_image(o) or _find_img(o) or "", "ean": norm_ean(at.get("eanUpc")),
                 "cat": cat, "sub": cats[1] if len(cats) > 1 else "",
-                "price": price, "normal": max(normal, price), "card": card,
-                "label": "Gratis Kart ile" if card else "",
+                "price": price, "normal": max(normal, price), "card_price": card,
+                "label": ((pr.get("promotionLabel") or pr.get("discountedText") or "Gratis Kart ile")
+                          .replace("Ozel", "Özel").replace("&", " & ")) if card else "",
             })
     return products
 

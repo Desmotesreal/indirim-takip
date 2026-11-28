@@ -40,6 +40,7 @@ main{padding:12px 10px calc(30px + env(safe-area-inset-bottom));max-width:1100px
 .ph img{width:100%;height:100%;object-fit:contain}
 .ph .noimg{font-size:34px;font-weight:700;color:#c9cdd6}
 .pct{position:absolute;left:8px;top:8px;background:var(--acc);color:#fff;font-weight:700;font-size:13px;border-radius:8px;padding:3px 7px}
+.pct.kc{background:#a8661a}
 .lowb{position:absolute;right:8px;top:8px;background:var(--good);color:#06301a;font-weight:700;font-size:10.5px;border-radius:8px;padding:4px 6px;letter-spacing:.2px}
 .body{padding:9px 10px 11px;display:flex;flex-direction:column;gap:3px;flex:1}
 .brand{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -110,7 +111,7 @@ const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
 const fold = s => (s || "").toLocaleLowerCase("tr-TR");
 const PAGE = 30;
 let deals = [], meta = {}, stores = {}, shown = PAGE;
-const st = { cat: "", store: "", drop: false, low: false, cmp: false, q: "", sort: "new" };
+const st = { cat: "", store: "", drop: false, low: false, cmp: false, nocard: false, q: "", sort: "new" };
 
 function ago(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
@@ -126,11 +127,11 @@ function filtered() {
   const q = fold(st.q.trim());
   let list = deals.filter(d =>
     (!st.cat || d.c === st.cat) && (!st.store || d.s === st.store) &&
-    (!st.drop || d.pp) && (!st.low || d.low) && (!st.cmp || d.o) &&
+    (!st.drop || d.pp) && (!st.low || d.low) && (!st.cmp || d.o) && (!st.nocard || d.d >= 5) &&
     (!q || fold(d.t + " " + d.b + " " + d.sc).includes(q)));
   const by = {
-    new: (a, b) => (b.pt || 0) - (a.pt || 0) || b.d - a.d,
-    pct: (a, b) => b.d - a.d || a.p - b.p,
+    new: (a, b) => (b.pt || 0) - (a.pt || 0) || b.d - a.d || (b.kd || 0) - (a.kd || 0),
+    pct: (a, b) => b.d - a.d || (b.kd || 0) - (a.kd || 0) || a.p - b.p,
     asc: (a, b) => a.p - b.p,
     desc: (a, b) => b.p - a.p,
   }[st.sort];
@@ -153,6 +154,7 @@ function card(d) {
   const ph = el("div", "ph");
   image(d, ph);
   if (d.d >= 5) ph.append(el("div", "pct", "%" + d.d));
+  else if (d.kd >= 5) ph.append(el("div", "pct kc", "Kartla %" + d.kd));
   if (d.low) ph.append(el("div", "lowb", "EN DÜŞÜK"));
   const b = el("div", "body");
   b.append(el("div", "brand", d.b || " "), el("div", "title", d.t));
@@ -160,7 +162,7 @@ function card(d) {
   pr.append(el("span", "now", tl(d.p)));
   if (d.n > d.p) pr.append(el("span", "old", tl(d.n)));
   b.append(pr);
-  if (d.k) b.append(el("div", "tag", d.kl || "Kart fiyatı"));
+  if (d.kp) b.append(el("div", "tag", (d.kl || "Kart fiyatı") + ": " + tl(d.kp)));
   if (d.pp) b.append(el("div", "drop", "↓ " + tl(d.pp) + " → " + tl(d.p) + " · " + ago(d.pt)));
   if (d.o) { const o = d.o[0], nm = stores[o[0]] || o[0]; b.append(d.best ? el("div", "cmp", "✓ En ucuz (" + nm + ": " + tl(o[1]) + ")") : el("div", "cmp warn", "Daha ucuzu var: " + nm + " " + tl(o[1]))); }
   b.append(el("div", "store", (stores[d.s] || d.s) + (d.sc ? " · " + d.sc : "")));
@@ -203,7 +205,8 @@ function openSheet(d) {
   head.append(pimg, info);
   const rows = el("div", "rows");
   const row = (k, v, good) => { const r = el("div", "row"); const b = el("b", good ? "g" : "", v); r.append(el("span", "", k), b); rows.append(r); };
-  row(d.k ? (d.kl || "Kart fiyatı") : "Şu anki fiyat", tl(d.p), true);
+  row("Şu anki fiyat", tl(d.p), true);
+  if (d.kp) row(d.kl || "Kart fiyatı", tl(d.kp) + "  (%" + d.kd + ")");
   if (d.n > d.p) row("Mağazanın liste fiyatı", tl(d.n) + "  (%" + d.d + ")");
   if (d.pp) row("Önceki fiyat", tl(d.pp) + " · " + ago(d.pt));
   row("Kayıtlı en düşük fiyat", tl(d.lo) + (d.low ? "  ✓ şu an" : ""), !!d.low);
@@ -213,7 +216,7 @@ function openSheet(d) {
   if (d.o) {
     p.append(el("div", "sub", "Mağaza karşılaştırması"));
     const cmp = el("div", "rows"); cmp.style.marginTop = "6px";
-    const all = [[d.s, d.p, d.u, d.k ? 1 : 0]].concat(d.o).sort((a, b) => a[1] - b[1]);
+    const all = [[d.s, d.p, d.u, 0]].concat(d.o).sort((a, b) => a[1] - b[1]);
     all.forEach((o, i) => {
       const r = el("div", "row"), u = safeUrl(o[2]), name = (stores[o[0]] || o[0]) + (o[3] ? " (kart fiyatı)" : "");
       if (u) { const a = el("a", "", name + " ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; const sp = el("span"); sp.append(a); r.append(sp); }
@@ -271,6 +274,7 @@ function chips() {
   };
   toggle("drop", "↓ Fiyatı düşenler");
   toggle("low", "★ Kayıtlı en düşük");
+  if (deals.some(d => d.kp)) toggle("nocard", "Kartsız indirimler");
   if (deals.some(d => d.o)) toggle("cmp", "⇄ Mağaza karşılaştırmalı");
   const ids = [...new Set(deals.map(d => d.s))];
   if (ids.length > 1) ids.forEach(id => {

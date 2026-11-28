@@ -31,7 +31,8 @@ SITEMAP = f"""<urlset><url><loc>{BASE}/makyaj-c-501</loc></url>
 def product(pid, name, brand, cats, normal, public, promo=0, img=True, ean=""):
     o = {"id": str(pid), "stockStatus": "HIGH",
          "prices": {"currency": "TRY", "discountedPrice": public, "normalPrice": normal,
-                    "promotionPrice": promo, "discountedText": "Gratis Kart ile"},
+                    "promotionPrice": promo, "discountedText": "Gratis Kart ile",
+                    "promotionLabel": "Gold&Platinum Ozel Fiyat"},
          "shareLink": f"{BASE}/urun/x-p-{pid}",
          "attributes": {"brand": brand, "displayName": name, "categories": cats, "eanUpc": ean,
                         "description": "$14", "tags": ["a", "b"], "boosts": {"x": 1}}}
@@ -116,6 +117,9 @@ def main():
     shutil.rmtree(TMP, ignore_errors=True)
     data, out = os.path.join(TMP, "data"), os.path.join(TMP, "docs", "data")
     config = collect.load_json(os.path.join(ROOT, "config.json"), None)
+    for st in config["stores"]:      # test, kapalı mağazaların adaptörünü de dener
+        st["enabled"] = True
+    config.pop("probe", None)
     M = ["Makyaj", "Dudak Makyajı", "Dudak Kalemi"]
     P = ["Parfüm & Deodorant", "Parfüm"]
     t0 = 1_800_000_000
@@ -156,8 +160,9 @@ def main():
     check(not any("/b/" in u or "ev-ve-yasam" in u or "page=" in u for u in f.asked if WBASE in u),
           "Watsons: marka sayfası, liste dışı kategori ve sayfalama çekilmedi")
     d1 = deals.get("gratis:1", {})
-    check(d1.get("p") == 64.0 and d1.get("n") == 161.0 and d1.get("d") == 60 and d1.get("k") == 1,
-          "kart fiyatı 161 -> 64 TL, %60, 'Gratis Kart ile'")
+    check(d1.get("p") == 161.0 and d1.get("d") == 0 and d1.get("kp") == 64.0 and d1.get("kd") == 60
+          and d1.get("kl") == "Gold & Platinum Özel Fiyat",
+          "ana fiyat herkese açık fiyat (161); kart fiyatı ayrı: 64 TL, %60")
     check(d1.get("u", "").endswith("-p-1") and "getImage" in d1.get("i", ""), "ürün linki ve görseli bulundu")
     check(collect.load_json(os.path.join(data, "state", "gratis.json"), {})["2"].get("e") == "8690000000022", "barkod kaydedildi")
     check(deals.get("gratis:3", {}).get("i") == "", "görselsiz ürün boş görselle geçiyor")

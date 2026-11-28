@@ -21,7 +21,7 @@
       "id": "watsons",
       "name": "Watsons",
       "adapter": "watsons",
-      "enabled": true,
+      "enabled": false,
       "sitemap": "https://www.watsons.com.tr/api/v2/wtctr/sitemaps/Category-tr_TR-TRY",
       "max_requests": 150,
       "categories": {
@@ -30,7 +30,22 @@
         "/sac-bakim": "Saç Bakımı",
         "/parfum": "Parfüm",
         "/kisisel-bakim/parfum-ve-deodorant": "Parfüm"
-      }
+      },
+      "note": "GitHub sunucularına HTTP 403 dönüyor (29 Kas 2026)"
     }
+  ],
+  "probe": [
+    "https://www.rossmann.com.tr",
+    "https://www.sephora.com.tr",
+    "https://www.eveshop.com.tr",
+    "https://www.flormar.com.tr",
+    "https://www.lcw.com",
+    "https://www.defacto.com.tr",
+    "https://www.koton.com",
+    "https://www.mavi.com",
+    "https://www.flo.com.tr",
+    "https://www.superstep.com.tr",
+    "https://www.boyner.com.tr",
+    "https://www.watsons.com.tr"
   ]
 }

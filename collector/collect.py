@@ -186,7 +186,7 @@ def update_state(state, products, now):
         s.update({
             "t": p["title"], "b": p.get("brand") or "", "u": p["url"], "i": p.get("img") or "",
             "c": p["cat"], "sc": p.get("sub") or "", "n": round(float(p.get("normal") or price), 2),
-            "k": 1 if p.get("card") else 0, "kl": p.get("label") or "", "ls": now,
+            "kp": round(float(p.get("card_price") or 0), 2), "kl": p.get("label") or "", "ls": now,
             "e": p.get("ean") or "",
         })
     return new, changed
@@ -201,7 +201,7 @@ def build_deals(states, now):
                 offers = by_ean.setdefault(s["e"], {})
                 cur = offers.get(store_id)
                 if cur is None or s["h"][-1][1] < cur[0]:   # aynı mağazada çift kayıt: ucuz olan
-                    offers[store_id] = (s["h"][-1][1], s["u"], 1 if s.get("k") else 0)
+                    offers[store_id] = (s["h"][-1][1], s["u"], 0)
     deals, matched = [], 0
     for store_id, state in states.items():
         for pid, s in state.items():
@@ -220,14 +220,16 @@ def build_deals(states, now):
             if others and best:
                 matched += 1
             cheaper_here = best and others[0][1] >= price * (1 + MIN_DISCOUNT / 100)
-            if disc < MIN_DISCOUNT and not dropped and not cheaper_here:
+            kp = s.get("kp") or 0
+            kdisc = round((normal - kp) * 100 / normal) if 0 < kp < price else 0
+            if disc < MIN_DISCOUNT and kdisc < MIN_DISCOUNT and not dropped and not cheaper_here:
                 continue
             low = len(h) > 1 and price <= s["lo"] and now - s["fs"] >= LOW_MIN_AGE
             d = {"id": f"{store_id}:{pid}", "s": store_id, "t": s["t"], "b": s["b"], "u": s["u"],
                  "i": s["i"], "c": s["c"], "sc": s["sc"], "p": price, "n": normal, "d": disc,
                  "lo": s["lo"], "fs": s["fs"]}
-            if s.get("k"):
-                d["k"], d["kl"] = 1, s.get("kl", "")
+            if kdisc:
+                d["kp"], d["kl"], d["kd"] = kp, s.get("kl", ""), kdisc
             if dropped:
                 d["pp"], d["pt"] = prev, changed_at
             if low:
@@ -237,7 +239,7 @@ def build_deals(states, now):
             if others:
                 d["o"], d["best"] = others, 1 if best else 0
             deals.append(d)
-    deals.sort(key=lambda d: (-(d.get("pt") or 0), -d["d"]))
+    deals.sort(key=lambda d: (-(d.get("pt") or 0), -d["d"], -d.get("kd", 0)))
     return deals, matched
 
 
@@ -266,12 +268,17 @@ def run(config, fetcher, now, data_dir, out_dir, dry=False):
         if not dry and products:
             save_json(path, state)
 
+    probe = {}
+    for base in config.get("probe", []):   # hangi mağazalar bu sunucudan erişilebilir?
+        probe[base] = fetcher._raw(base + "/robots.txt")[0]
     deals, matched = build_deals(states, now)
     old_meta = load_json(os.path.join(out_dir, "meta.json"), {})
     meta = {"updated": now, "started": old_meta.get("started") or now,
             "stores": meta_stores, "deals": len(deals), "matched": matched,
             "tracked": sum(len(s) for s in states.values()), "requests": fetcher.count,
             "notes": fetcher.notes}
+    if probe:
+        meta["probe"] = probe
     print(f"Toplam: {meta['tracked']} ürün takipte, {len(deals)} fırsat, {matched} ürün birden çok mağazada, {fetcher.count} istek")
     if not dry:
         if not any(m["seen"] for m in meta_stores) and old_meta:
