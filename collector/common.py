@@ -18,13 +18,20 @@ def category_urls(fetcher, sitemap_url, prefixes, must_contain=""):
     status, xml = fetcher.get(sitemap_url)
     if status != 200:
         raise RuntimeError(f"kategori listesi okunamadı ({status})")
+    locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)
+    if "<sitemapindex" in xml:              # dizin dosyası: alt site haritalarını da oku
+        children, locs = locs[:6], []
+        for child in children:
+            st, sub = fetcher.get(child)
+            if st == 200:
+                locs += re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sub)
     out, seen = [], set()
-    for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml):
+    for u in locs:
         path = urllib.parse.urlsplit(u).path
         if u in seen or (must_contain and must_contain not in path):
             continue
         for prefix in sorted(prefixes, key=len, reverse=True):
-            if path.startswith(prefix + "/") or path.startswith(prefix + "-c-"):
+            if path == prefix or path.startswith(prefix + "/") or path.startswith(prefix + "-c-"):
                 out.append((u, prefixes[prefix]))
                 seen.add(u)
                 break

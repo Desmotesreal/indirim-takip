@@ -77,6 +77,26 @@ def wpage(products):
             + json.dumps(st, ensure_ascii=False).replace("<", "\\u003C") + "</script></html>")
 
 
+RBASE = "https://www.rossmann.com.tr"
+RINDEX = f"<sitemapindex><sitemap><loc>{RBASE}/media/sitemap/sitemap-1-1.xml</loc></sitemap></sitemapindex>"
+RSITEMAP = f"""<urlset><url><loc>{RBASE}/makyaj/ruj</loc></url>
+<url><loc>{RBASE}/alterra-ruj-p-sr1</loc></url><url><loc>{RBASE}/temizlik/deterjan</loc></url></urlset>"""
+
+
+def rproduct(sku, name, brand, price, special, crm, barcode, stock=1):
+    return {"_index": "x", "_id": sku, "_score": None, "_source": {
+        "id": 1, "sku": sku, "is_in_stock": stock, "barcode": barcode, "brand": brand, "name": name,
+        "image": f"/e/e/{sku}.jpeg", "url_key": f"{name.lower().replace(' ', '-')}-p-{sku.lower()}",
+        "delist": "0", "price": price, "special_price": special, "crm_price": crm,
+        "breadcrumb": json.dumps([{"link": "makyaj", "name": "Makyaj"}, {"link": "makyaj/ruj", "name": "Ruj"},
+                                  {"link": "", "name": name}])}}
+
+
+def rpage(products):
+    return ("<html><script>(function () { let e = new CustomEvent(\"mnm-datalayer-product-impressions\", "
+            "{ 'detail': { 'products': " + json.dumps(products, ensure_ascii=False) + " } }); })();</script></html>")
+
+
 class FakeFetcher(collect.Fetcher):
     def __init__(self, pages):
         super().__init__("IndirimTakipBot/0.1 (test)", delay=0, max_requests=50)
@@ -90,8 +110,12 @@ class FakeFetcher(collect.Fetcher):
         return 404, ""
 
 
-def pages_for(dudak, parfum, makyaj_p2=None, watsons=None):
+def pages_for(dudak, parfum, makyaj_p2=None, watsons=None, rossmann=None):
     return {
+        f"{RBASE}/robots.txt": "User-agent: *\nDisallow: /catalog/\nDisallow: *?dir*\n",
+        f"{RBASE}/media/sitemap/sitemap.xml": RINDEX,
+        f"{RBASE}/media/sitemap/sitemap-1-1.xml": RSITEMAP,
+        f"{RBASE}/makyaj/ruj": rpage(rossmann or []),
         f"{WBASE}/robots.txt": WROBOTS,
         f"{WBASE}/api/v2/wtctr/sitemaps/Category-tr_TR-TRY": WSITEMAP,
         f"{WBASE}/makyaj/dudak-makyaji/c/203": wpage(watsons or []),
@@ -145,11 +169,24 @@ def main():
     wat = [wproduct("BP_1", "Beaulis Ruj 164", "BEAULIS", 239.0, "08690000000022"),
            wproduct("BP_2", "Flormar Ruj 013", "FLORMAR", 299.9, "8682536012119", was=399.9),
            wproduct("BP_3", "Başka Ürün", "X", 50.0, "2050000120770")]
-    f = FakeFetcher(pages_for(dudak, parfum, p2, wat))
+    # Rossmann: 3 numaralı Gratis ürünüyle aynı barkod; kart fiyatı ayrı; stokta olmayan atlanır
+    dudak[2]["attributes"]["eanUpc"] = "4305615050546"
+    ros = [rproduct("SR1", "Ruj İndirimli", "Flormar", 229, 229, "134.000000", "4305615050546"),
+           rproduct("SR2", "Stoksuz Ruj", "X", 100, 100, "0.000000", "8690000000999", stock=0)]
+    f = FakeFetcher(pages_for(dudak, parfum, p2, wat, ros))
     meta = collect.run(config, f, t0, data, out)
     deals = {d["id"]: d for d in collect.load_json(os.path.join(out, "deals.json"), [])}
-    check(meta["tracked"] == 8, f"8 ürün takipte (bulunan {meta['tracked']})")
-    check(set(deals) == {"gratis:1", "gratis:3", "gratis:4", "watsons:BP_1", "watsons:BP_2"},
+    check(meta["tracked"] == 9, f"9 ürün takipte (bulunan {meta['tracked']})")
+    r1 = deals.get("rossmann:SR1", {})
+    check(r1.get("p") == 229.0 and r1.get("kp") == 134.0 and r1.get("kd") == 41 and r1.get("kl") == "Rossmann Card ile"
+          and r1.get("u") == f"{RBASE}/ruj-i̇ndirimli-p-sr1".replace("i̇", "i̇") and "/e/e/SR1.jpeg" in r1.get("i", ""),
+          "Rossmann: fiyat 229, kart 134 (%41), link ve görsel")
+    g3 = deals.get("gratis:3", {})
+    check(g3.get("best") == 1 and g3.get("o") == [["rossmann", 229.0, r1.get("u"), 134.0]],
+          "Gratis 210 < Rossmann 229: 'en ucuz' Gratis; Rossmann'ın kart fiyatı da taşınıyor")
+    check(r1.get("best") == 0, "Rossmann kartında 'daha ucuzu var' uyarısı çıkacak")
+    check(not any("deterjan" in u or "-p-sr1" in u for u in f.asked), "Rossmann: liste dışı kategori ve ürün sayfası çekilmedi")
+    check(set(deals) == {"gratis:1", "gratis:3", "gratis:4", "watsons:BP_1", "watsons:BP_2", "rossmann:SR1"},
           f"fırsatlar doğru: {sorted(deals)}")
     w1 = deals.get("watsons:BP_1", {})
     check(w1.get("best") == 1 and w1.get("o") and w1["o"][0][:2] == ["gratis", 261.0],
@@ -172,7 +209,7 @@ def main():
 
     print("2. tur: 1 saat sonra parfüm 1200 -> 899 TL")
     parfum2 = [product(10, "Parfüm EDT 50 ml", "Marka", P, 120000, 89900, 0)]
-    collect.run(config, FakeFetcher(pages_for(dudak, parfum2, p2, wat)), t0 + 3600, data, out)
+    collect.run(config, FakeFetcher(pages_for(dudak, parfum2, p2, wat, ros)), t0 + 3600, data, out)
     deals = {d["id"]: d for d in collect.load_json(os.path.join(out, "deals.json"), [])}
     d10 = deals.get("gratis:10", {})
     check(d10.get("pp") == 1200.0 and d10.get("p") == 899.0 and d10.get("pt") == t0 + 3600,
@@ -186,7 +223,7 @@ def main():
     parfum3 = [product(10, "Parfüm EDT 50 ml", "Marka", P, 120000, 79900, 0)]
     dudak3 = [dudak[0], product(2, "Beaulis Ruj 164", "Beaulis", M, 30000, 30000, 0), dudak[2]]
     wat3 = [wproduct("BP_1", "Beaulis Ruj 164", "BEAULIS", 310.0, "08690000000022"), wat[1], wat[2]]
-    collect.run(config, FakeFetcher(pages_for(dudak3, parfum3, p2, wat3)), t0 + 4 * 86400, data, out)
+    collect.run(config, FakeFetcher(pages_for(dudak3, parfum3, p2, wat3, ros)), t0 + 4 * 86400, data, out)
     deals = {d["id"]: d for d in collect.load_json(os.path.join(out, "deals.json"), [])}
     check("watsons:BP_1" not in deals and "gratis:2" not in deals, "fiyatlar yaklaşınca (300 / 310) karşılaştırma fırsatı kalktı")
     d10 = deals.get("gratis:10", {})
@@ -196,7 +233,7 @@ def main():
     check(st["2"]["h"][-1][1] == 300.0 and st["2"]["hi"] == 300.0, "zam da geçmişe yazıldı")
 
     print("4. tur: site cevap vermiyor")
-    bad = FakeFetcher({f"{BASE}/robots.txt": ROBOTS, f"{WBASE}/robots.txt": WROBOTS})
+    bad = FakeFetcher({f"{BASE}/robots.txt": ROBOTS, f"{WBASE}/robots.txt": WROBOTS, f"{RBASE}/robots.txt": ""})
     collect.run(config, bad, t0 + 4 * 86400 + 3600, data, out)
     kept = collect.load_json(os.path.join(out, "deals.json"), [])
     check(len(kept) == len(deals), "site çökünce önceki liste korunuyor")

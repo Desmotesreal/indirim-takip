@@ -201,7 +201,7 @@ def build_deals(states, now):
                 offers = by_ean.setdefault(s["e"], {})
                 cur = offers.get(store_id)
                 if cur is None or s["h"][-1][1] < cur[0]:   # aynı mağazada çift kayıt: ucuz olan
-                    offers[store_id] = (s["h"][-1][1], s["u"], 0)
+                    offers[store_id] = (s["h"][-1][1], s["u"], s.get("kp") or 0)
     deals, matched = [], 0
     for store_id, state in states.items():
         for pid, s in state.items():

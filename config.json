@@ -32,6 +32,25 @@
         "/kisisel-bakim/parfum-ve-deodorant": "Parfüm"
       },
       "note": "GitHub sunucularına HTTP 403 dönüyor (29 Kas 2026)"
+    },
+    {
+      "id": "rossmann",
+      "name": "Rossmann",
+      "adapter": "rossmann",
+      "enabled": true,
+      "sitemap": "https://www.rossmann.com.tr/media/sitemap/sitemap.xml",
+      "max_pages": 2,
+      "max_requests": 150,
+      "categories": {
+        "/makyaj": "Makyaj",
+        "/cilt-bakimi": "Cilt Bakımı",
+        "/sac-bakim": "Saç Bakımı",
+        "/kisisel-bakim/parfum-deodorant": "Parfüm",
+        "/kisisel-bakim/kadin-parfum": "Parfüm",
+        "/kisisel-bakim/erkek-parfum": "Parfüm",
+        "/kisisel-bakim/erkek-parfumleri": "Parfüm",
+        "/kisisel-bakim/parfum-setleri": "Parfüm"
+      }
     }
   ]
 }

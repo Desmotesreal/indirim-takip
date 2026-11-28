@@ -216,12 +216,12 @@ function openSheet(d) {
   if (d.o) {
     p.append(el("div", "sub", "Mağaza karşılaştırması"));
     const cmp = el("div", "rows"); cmp.style.marginTop = "6px";
-    const all = [[d.s, d.p, d.u, 0]].concat(d.o).sort((a, b) => a[1] - b[1]);
+    const all = [[d.s, d.p, d.u, d.kp || 0]].concat(d.o).sort((a, b) => a[1] - b[1]);
     all.forEach((o, i) => {
-      const r = el("div", "row"), u = safeUrl(o[2]), name = (stores[o[0]] || o[0]) + (o[3] ? " (kart fiyatı)" : "");
+      const r = el("div", "row"), u = safeUrl(o[2]), name = stores[o[0]] || o[0];
       if (u) { const a = el("a", "", name + " ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; const sp = el("span"); sp.append(a); r.append(sp); }
       else r.append(el("span", "", name));
-      r.append(el("b", i === 0 ? "g" : "", tl(o[1]) + (i === 0 ? "  ✓ en ucuz" : "")));
+      r.append(el("b", i === 0 ? "g" : "", tl(o[1]) + (o[3] ? " · kartla " + tl(o[3]) : "") + (i === 0 ? "  ✓" : "")));
       cmp.append(r);
     });
     p.append(cmp);
